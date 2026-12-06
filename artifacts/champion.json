@@ -7,5 +7,6 @@
   "auc": 0.798,
   "f1": 0.495,
   "p95_latency_ms": 3.48,
-  "trained_at": "2026-11-23T15:55:05+00:00"
+  "trained_at": "2026-11-23T15:55:05+00:00",
+  "data_file": "data/churn_v1.csv"
 }
