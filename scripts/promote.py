@@ -4,11 +4,11 @@
     python scripts/promote.py --batch abc1234      # a specific batch (default: the BATCH or GIT_SHA environment variable)
 
 How it decides (you write the thresholds, see the TODOs):
-  1. Pick the best candidate of the batch by F1 among those that are fast enough (p95 latency budget).
-  2. Compare it with the current champion, whose numbers live in artifacts/champion.json (a CI runner forgets
+1. Pick the best candidate of the batch by F1 among those that are fast enough (p95 latency budget).
+2. Compare it with the current champion, whose numbers live in artifacts/champion.json (a CI runner forgets
      everything between runs, so the champion's numbers are kept in Git). In CI the workflow passes the champion
      from the base branch with --champion-file, so a pull request is judged against what is on main today.
-  3. Better by at least MIN_GAIN F1 points -> promote: register the model in MLflow, set the alias "champion",
+3. Better by at least MIN_GAIN F1 points -> promote: register the model in MLflow, set the alias "champion",
      export it to artifacts/ (this is what the Dockerfile packages) and write the new artifacts/champion.json.
      Not better -> exit code 1. In CI that is a red run: the gate blocked the model.
 """
@@ -47,6 +47,7 @@ def best_candidate(batch: str) -> dict:
         "f1": run.data.metrics["f1"],
         "auc": run.data.metrics["auc"],
         "p95_latency_ms": run.data.metrics["p95_latency_ms"],
+        "data_file": run.data.params.get("data_file", os.getenv("DATA_FILE", "data/churn_v1.csv")),
         "data_sha256": run.data.params["data_sha256"],
         "model_uri": run.data.tags["model_uri"],
     }
@@ -69,6 +70,7 @@ def promote(candidate: dict) -> None:
         "mlflow_run_id": candidate["run_id"],
         "mlflow_model_version": int(version.version),
         "model": candidate["model"],
+        "data_file": candidate["data_file"],
         "data_sha256": candidate["data_sha256"],
         "auc": round(candidate["auc"], 3),
         "f1": round(candidate["f1"], 3),
