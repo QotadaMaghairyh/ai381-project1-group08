@@ -32,9 +32,9 @@ spec:
         runAsNonRoot: true
       containers:
         - name: api
-          # PLACEHOLDER ONLY: intentionally unusable; no final GHCR image assumed.
-          # Replace with a tested version tag or digest accessible to minikube.
-          image: example.invalid/ai381-inference:replace-me
+          # Published GHCR image verified with docker manifest inspect.
+          # SHA-based tag identifies the source commit; keep it immutable in GHCR.
+          image: ghcr.io/qotadamaghairyh/ai381-project1-group08:sha-95add8cd73b533f72d2c52fdd17fb86293c78f5f
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
