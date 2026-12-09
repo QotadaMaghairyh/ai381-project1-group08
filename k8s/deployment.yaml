@@ -30,6 +30,7 @@ spec:
     spec:
       securityContext:
         runAsNonRoot: true
+        runAsUser: 10001
       containers:
         - name: api
           # Published GHCR image verified with docker manifest inspect.
