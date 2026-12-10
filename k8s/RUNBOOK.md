@@ -1,9 +1,11 @@
 # AI381 Part 1 — Kubernetes runbook
 
-**Status: NOT YET TESTED.** Deployment, endpoint, recovery, and rollback tests
-have not been performed. A minikube dry-run reportedly succeeded with a memory
-headroom warning; this does not prove that a cluster or application will run.
-Commands below are procedures for later manual execution, not recorded results.
+**Status: runtime results reported by Aws on his minikube environment.**
+Deployment, API requests, single-Pod recovery, and manual rollback after an
+invalid image update were verified there, not on Student 4's laptop. Student 4
+performed a separate local Docker smoke test. See section 8 for observed results
+and limitations. Operational commands below remain instructions for future runs;
+unverified procedures are identified separately.
 
 Run commands one at a time and inspect each result. **Stop immediately if any
 command fails unexpectedly**, including a timeout or an incorrect response.
@@ -25,17 +27,17 @@ recovery, or cleanup step.
   startup. Never bypass resource checks with `--force`. Agree before temporarily
   stopping unrelated workloads such as MLflow or the standalone FastAPI
   container, then reassess memory. Avoid optional addons.
-- **Student 3 must supply the actual GHCR image**, preferably an immutable
-  digest or unique version tag, and confirm minikube can pull it. If private,
-  agree on registry authentication separately; no pull secret is configured.
-- In a separate reviewed integration change, replace
-  `example.invalid/ai381-inference:replace-me` in `deployment.yaml` with that
-  image. **Do not apply the current placeholder Deployment.** This runbook does
-  not change either manifest or assume any GHCR image exists.
+- Student 3's published image is now integrated in `deployment.yaml`:
+  `ghcr.io/qotadamaghairyh/ai381-project1-group08:sha-95add8cd73b533f72d2c52fdd17fb86293c78f5f`.
+  Student 4 pulled it locally; Aws confirmed this image after rollback. Preserve
+  the SHA-based tag; use a digest if registry-enforced immutability is needed.
+  For future images, confirm pull access first. If private, agree on registry
+  authentication separately; no pull secret is configured. Never substitute
+  a placeholder for the known-good image.
 - Confirm with API/model teammates: the image starts without extra arguments,
   listens on `0.0.0.0:8000`, supplies its model/runtime dependencies, and defines
-  a numeric non-zero user with appropriate file permissions. No environment
-  variables, model volumes, or secrets are currently supplied by the manifests.
+  a user compatible with Pod UID 10001 and appropriate file permissions. No
+  environment variables, model volumes, or secrets are supplied by the manifests.
 - Confirm GET `/health` is quick and unauthenticated, returning 200 when ready,
   and suitable for liveness checks. Obtain a valid POST `/predict` JSON payload
   and expected response from the API teammate; no request schema is assumed.
@@ -58,6 +60,11 @@ not a reliability guarantee. Reassess capacity before starting; do not change
 replicas, limits, or rollout policy without a team decision.
 
 ## 2. Start and validate — NOT YET TESTED
+
+The exact startup flags below and the server-side dry-run were not reported as
+tested. Aws ran a working cluster, but its startup resources were not supplied.
+A prior Student 4 minikube dry-run succeeded with a memory warning; it did not
+establish that the cluster could run on Student 4's laptop.
 
 Run only after prerequisites and a fresh memory assessment confirm sufficient
 headroom. Do not proceed using the previously insufficient RAM figures:
@@ -82,7 +89,11 @@ needs the running API server, validates without persisting these resources,
 and does not test image pulls or inference. A localhost:8080 connection error
 indicates missing/unusable cluster configuration, not proof of invalid YAML.
 
-## 3. Deploy and verify — NOT YET TESTED
+## 3. Deploy and verify — outcomes verified by Aws
+
+Two running, ready replicas and successful API responses were reported (section
+8). The exact application commands, port-forward setup, and EndpointSlice output
+were not supplied; this command sequence is not a recorded execution transcript.
 
 After the real image has been integrated and validation succeeds:
 
@@ -119,6 +130,10 @@ with Ctrl+C. Restart it after recovery or rollout if its selected Pod exits.
 
 ## 4. Diagnose failures — NOT YET TESTED
 
+The full diagnostic sequence and failure cases below remain unverified. Aws
+tested a deliberately invalid image update and manual rollback, not every
+troubleshooting scenario.
+
 List Pods, then replace `POD_NAME` below with an actual name (do not paste it
 literally). Inspect before changing settings:
 
@@ -143,7 +158,10 @@ Previous logs exist only when that container has restarted.
 `kubectl top` requires Metrics Server; its absence is not an application failure.
 No monitoring addon is required for these initial checks.
 
-## 5. Demonstrate Pod recovery — NOT YET TESTED
+## 5. Demonstrate Pod recovery — outcome verified by Aws
+
+Single-Pod deletion and replacement were reported (section 8). Pod UIDs,
+recovery duration, and post-recovery endpoint responses were not supplied.
 
 Only after both replicas are Ready, record their names and UIDs:
 
@@ -165,7 +183,11 @@ and recovery time. This demonstrates controller replacement, not node failure
 tolerance or liveness-triggered restart. One local node is still a single
 point of failure. Do not use forced deletion.
 
-## 6. Demonstrate rollout and rollback — NOT YET TESTED
+## 6. Demonstrate rollout and rollback — partially verified
+
+Aws verified manual rollback after a deliberately nonexistent image tag (section
+8). The successful two-valid-image upgrade procedure below is **NOT YET TESTED**,
+including the explicit `GOOD_REVISION` capture and `--to-revision` variant.
 
 Requires a healthy, tested baseline image and a second distinct, pullable image
 from Student 3. The initial placeholder is never a valid rollback target.
@@ -223,6 +245,52 @@ overwrite the runtime image. Save evidence only after running the demonstration.
   `minikube delete --profile=minikube`. This is destructive and optional.
 - Restore any unrelated workloads you deliberately stopped after capacity is
   available. None are automatically stopped or restarted by this runbook.
+
+## 8. Verified Test Results — 2026-12-10
+
+These results were reported by the team; no Docker or Kubernetes commands were
+executed for this update. Kubernetes tests ran on **Aws's minikube environment**
+because Student 4's WSL environment lacked sufficient available memory.
+
+### Student 4 — earlier local Docker smoke test
+
+- The published GHCR image above pulled successfully; GET `/health` returned
+  HTTP 200.
+- POST `/predict` with `tenure_months=12`, `monthly_charges=65`,
+  `support_calls=1`, `contract=month-to-month`, and `internet_service=fiber`
+  returned probability `0.585`.
+- The smoke-test container was stopped afterward. This was not a Kubernetes test.
+
+### Aws — Kubernetes deployment and API
+
+- Deployment `ml-inference` ran with two Pods showing `1/1 Running` and zero
+  restarts: `ml-inference-59f858955b-m9q96` and
+  `ml-inference-59f858955b-nrb5t`.
+- GET `/health` returned HTTP 200 and model metadata including
+  `data_file: data/churn_v1.csv`.
+- POST `/predict` returned HTTP 200 with
+  `{"churn_probability":0.679,"model_version":"local"}`.
+- The exact Kubernetes prediction request values were not supplied. This result
+  cannot be treated as the same payload as Student 4's `0.585` Docker test.
+
+### Aws — Pod recovery
+
+- Deleted Pod: `ml-inference-59f858955b-m9q96`.
+- Replacement Pod: `ml-inference-59f858955b-7458r`.
+- The other replica remained Running; both replicas returned to `1/1 Running`.
+  No recovery duration was supplied.
+
+### Aws — failed image update and manual rollback
+
+- Aws intentionally set the image to
+  `ghcr.io/qotadamaghairyh/ai381-project1-group08:nonexistent-rollback-test`.
+  This simulated a failed image update, not deployment of a second valid image.
+- He ran `kubectl rollout undo deployment/ml-inference` followed by
+  `kubectl rollout status`. Rollback completed and two Pods returned to Ready.
+- He confirmed the restored image using kubectl:
+  `ghcr.io/qotadamaghairyh/ai381-project1-group08:sha-95add8cd73b533f72d2c52fdd17fb86293c78f5f`.
+- Rollback was **manual**, not automatic. A successful two-version upgrade,
+  recovery timing, and post-rollback endpoint responses remain unverified.
 
 References: [minikube start](https://minikube.sigs.k8s.io/docs/commands/start/),
 [Kubernetes Deployments and rollback](https://kubernetes.io/docs/concepts/workloads/controllers/deployment/).
