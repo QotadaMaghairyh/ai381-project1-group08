@@ -246,10 +246,14 @@ with TestClient(app) as client:
         synthetic = sandbox / "synthetic-baseline.json"
         baseline_f1 = selected.data.metrics["f1"] - gain - 0.01
         assert 0 <= baseline_f1 <= 1
-        synthetic.write_text(json.dumps({
+        # Keep the complete verified sandbox metadata, including latency.
+        # Only the baseline model label and F1 are synthetic.
+        synthetic_champion = json.loads((exports / "champion.json").read_text())
+        synthetic_champion.update({
             "model": "SYNTHETIC BASELINE: gate test only, not a trained model",
             "f1": baseline_f1,
-        }))
+        })
+        synthetic.write_text(json.dumps(synthetic_champion))
         result = promote("--champion-file", str(synthetic))
         assert "PROMOTED:" in result.stdout
         improved = client.get_model_version_by_alias("churn-model", "champion")
