@@ -1,8 +1,9 @@
 # Resources and cost considerations — AI381 Group 08
 
 This document separates repository configuration from estimates and unmeasured
-costs. No cloud deployment, provider quote, billing record, or measured energy
-usage is available. No dollar estimate or free-tier eligibility is assumed.
+costs. No actual cloud deployment, provider quote, billing record, or measured
+energy usage is available. The hypothetical example below is not an actual bill;
+no free-tier eligibility is assumed.
 
 ## Configured Kubernetes resources
 
@@ -70,6 +71,49 @@ A future estimate should sum node-hours × node rate, any control-plane fees,
 storage × retention, network usage, and CI/registry charges. Obtain dated official
 provider rates and real usage assumptions first; apply free allowances only
 after checking eligibility. Pod requests alone do not determine the bill.
+
+## Hypothetical monthly AWS example — 2026-12-10
+
+This planning example assumes US East (N. Virginia), `us-east-1`, one EKS cluster
+on standard Kubernetes version support, and one EC2 `t3.medium` Linux On-Demand
+worker with shared tenancy. Both operate for **730 hours/month**. All amounts
+are USD, before taxes, discounts, credits, and the additional costs listed below.
+This infrastructure has **not** been deployed or tested by the project.
+
+| Baseline component | Assumed hourly rate | Calculation | Estimated monthly cost |
+| --- | --- | --- | --- |
+| EKS standard-support cluster | $0.10 | 730 × $0.10 | $73.00 |
+| One EC2 t3.medium Linux worker | $0.0418 | 730 × $0.0418 = $30.514 | $30.51 |
+| **Baseline subtotal** | | $73.00 + $30.514 = $103.514 | **Approximately $103.51/month** |
+
+Pricing references reviewed **2026-12-10**, for this `us-east-1` example:
+
+- [Official Amazon EKS pricing](https://aws.amazon.com/eks/pricing/) lists
+  $0.10 per cluster-hour for standard version support. Extended support costs
+  more and is excluded; confirm the chosen Kubernetes version's support status.
+- [Official EC2 On-Demand pricing](https://aws.amazon.com/ec2/pricing/on-demand/)
+  is the reference for the selected region, operating system, and purchase model.
+  The [official AWS T3 table](https://aws.amazon.com/ec2/instance-types/t3/)
+  reviewed for Linux/Unix in US East (N. Virginia) lists $0.0418/hour for
+  `t3.medium`, the rate used above. This remains a hypothetical estimate, not a
+  binding quote. Reconfirm rates in AWS pricing tools before deployment.
+
+### Additional costs excluded from the subtotal
+
+- EBS worker/root volumes, provisioned IOPS/throughput, snapshots, model/data
+  storage, and any MLflow backend or artifact hosting.
+- Internet/inter-zone data transfer, public IPv4 addresses, NAT gateways, and
+  any optional load balancer or public ingress infrastructure.
+- T3 Unlimited surplus CPU credits, additional workers, EKS Auto Mode charges
+  if selected, extended support, training compute, logs, monitoring, and backups.
+- CI/registry usage beyond account allowances, paid support, and taxes.
+
+These exclusions are not assumed to be free. The baseline is not a complete
+production budget. `t3.medium` has 2 vCPUs and 4 GiB RAM and is burstable; confirm
+allocatable capacity after system overhead, CPU-credit behavior, model loading,
+and rollout headroom using the actual workload. One worker is a single point of
+failure even with two application replicas. Worker sizing, reliability, and
+all prices require validation; a resilient multi-node design would cost more.
 
 ## Cost controls and remaining measurements
 
