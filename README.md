@@ -82,19 +82,19 @@ ruff check src tests scripts
 pytest -v
 ```
 
-The repository contains 14 test functions covering data, model, API, and champion
-integration behavior. Fixtures train a temporary model; the champion integration
+The ordinary suite covers data, model, API, champion integration, and the MLflow
+logging API contract. Fixtures train a temporary model; the champion integration
 test separately checks committed artifacts and the reference prediction. A test
 count is not proof that the current environment passes; inspect actual results.
 
 ## Training and promotion — manual
 
-The MLflow workflow requires a separately configured tracking server and artifact
-access. The scripts default to `http://localhost:5000`, experiment `churn`, and
-`data/churn_v1.csv`. Set `MLFLOW_TRACKING_URI` if the server uses another address.
-The referenced `docker-compose.mlflow.yml` is absent; no working server startup
-command or fresh training execution is claimed here. The pinned MLflow version
-and training API compatibility still need an end-to-end check.
+The scripts default to tracking at `http://localhost:5000`, experiment `churn`,
+and `data/churn_v1.csv`. A server is optional: MLflow 2.18.0 also supports direct
+SQLite or file-based tracking/registry with local artifact storage. Both
+`MLFLOW_TRACKING_URI` and `MLFLOW_REGISTRY_URI` must point to the intended stores.
+The referenced `docker-compose.mlflow.yml` is absent. For an isolated serverless
+check, use the opt-in verification below rather than a real champion directory.
 
 With that environment verified, the repository entry points are:
 
@@ -111,6 +111,45 @@ champion and overwrites `artifacts/model.joblib`, `metadata.json`, and
 `champion.json`. Review artifact changes before packaging a new image. See
 [model selection](MODEL_SELECTION.md) for rationale.
 
+## Isolated MLflow end-to-end verification — manual trigger
+
+After this workflow is merged into the default branch, open GitHub **Actions →
+MLflow E2E verification → Run workflow**, select the intended branch, and run it.
+The [workflow](.github/workflows/mlflow-e2e.yml) has only `workflow_dispatch`,
+read-only repository permissions, Python 3.11, a 15-minute timeout, existing
+pinned dependencies, and single-thread limits. It does not build/publish images,
+commit results, deploy, or start an MLflow server.
+
+The [E2E test](tests/test_mlflow_e2e.py) runs all three real candidates in a
+temporary sandbox with SQLite and an explicit local artifact directory. It
+checks run metadata/signatures/examples, model loading, first promotion, registry
+alias/export/API consistency, an improvement branch using a **synthetic baseline**,
+and rejection without registry/export changes. It hashes the committed artifacts
+before and after. No actual model improvement is claimed from the synthetic test.
+The regular pytest suite skips this test unless `AI381_MLFLOW_E2E=1` is set.
+
+On a suitable machine with dependencies already installed, the equivalent is:
+
+```bash
+AI381_MLFLOW_E2E=1 AI381_MLFLOW_E2E_REPORT=/tmp/ai381-mlflow-e2e-report.json \
+  python -m pytest -q -p no:cacheprovider tests/test_mlflow_e2e.py
+```
+
+Prefer GitHub Actions or Aws's machine to Student 4's low-memory laptop. This is
+real training: allow roughly 2–4 GiB available RAM as an unmeasured planning budget.
+Do not run it merely to collect tests; leave the opt-in variable unset for that.
+
+Download `mlflow-e2e-verification-report` from the workflow run. It contains only
+status, stages, check summaries, thresholds, candidate metrics, and preservation
+results; no trained models, databases, datasets, credentials, or input examples
+are uploaded. `passed` means all assertions completed; `failed` identifies the
+last stage/error type; `not_run` means setup/collection did not complete, so
+inspect job logs. The upload runs even on test failure, though hard job timeout
+or runner loss can prevent it. Latency rejection on a busy runner is a failure
+to investigate, not permission to relax the 25 ms / 0.005 F1 thresholds.
+The workflow's existence is not evidence of a successful run; record the first
+actual result separately.
+
 ## Automation and Kubernetes
 
 GitHub Actions runs lint/tests, builds the Docker image, and runs Trivy for PRs
@@ -119,8 +158,9 @@ main, using `sha-<commit>` and `<commit>` tags. Trivy reports HIGH/CRITICAL
 findings with `--ignore-unfixed` and `--exit-code 0`; vulnerability findings do
 not block publication. Latest workflow success must be checked in GitHub Actions.
 
-Training, promotion, artifact integration, and Kubernetes deployment/rollback
-are manual; CI does not execute them. The [Kubernetes runbook](k8s/RUNBOOK.md)
+Production training/promotion, artifact integration, and Kubernetes deployments
+and rollbacks remain manual. The separate manually dispatched E2E workflow runs
+training/promotion only in a disposable sandbox. The [Kubernetes runbook](k8s/RUNBOOK.md)
 contains startup, deployment, diagnostics, recovery, rollback, and cleanup.
 Aws reported two ready replicas, API responses, Pod replacement, and manual
 rollback after an invalid image update on his minikube environment. This was
